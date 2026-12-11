@@ -144,6 +144,49 @@ fn a_drag_from_the_blank_after_a_short_name_draws_a_marquee(cx: &mut TestAppCont
     assert_marquee(&view, cx, from, "the blank after the name");
 }
 
+#[gpui::test]
+fn the_marquee_is_clipped_at_the_top_of_the_list(cx: &mut TestAppContext) {
+    let (view, cx) = open_rows(cx);
+    let list = drawn(cx, "file-list");
+    let name = drawn(cx, "name:c.txt");
+    let from = point(name.right() + px(40.), name.center().y);
+    let to = point(from.x + px(40.), list.top() - px(48.));
+
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::none());
+    cx.run_until_parked();
+
+    let (scale, quads) = cx.update(|window, _| (window.scale_factor(), window.painted_quads()));
+    let list_top = list.top().scale(scale).0;
+    let left = from.x.scale(scale).0;
+    let right = to.x.scale(scale).0;
+    let bottom = from.y.scale(scale).0;
+    // The box's fill and border share its bounds, snapped to device pixels.
+    let mut marquee = quads
+        .iter()
+        .filter(|quad| {
+            (quad.bounds.left().0 - left).abs() <= 1.
+                && (quad.bounds.right().0 - right).abs() <= 1.
+                && (quad.bounds.bottom().0 - bottom).abs() <= 1.
+        })
+        .peekable();
+    assert!(marquee.peek().is_some(), "the selection rectangle is drawn");
+    for quad in marquee {
+        let visible = quad.bounds.intersect(&quad.content_mask.bounds);
+        assert!(
+            visible.top().0 >= list_top - 1.,
+            "the rectangle stays below the header"
+        );
+    }
+
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        view.update(cx, |v, _| selected_names(v)),
+        ["a.txt", "b.txt", "c.txt"]
+    );
+    assert!(!view.update(cx, |v, _| v.marquee_started_for_test()));
+}
+
 /// #973: files selected with a marquee drag together from the blank space of any of their rows,
 /// and a single selected one does too; a row that isn't selected still draws a new marquee.
 #[gpui::test]

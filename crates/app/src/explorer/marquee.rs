@@ -496,17 +496,23 @@ impl Explorer {
             );
             let (x0, y0) = (start.x.min(end.x), start.y.min(end.y));
             let (w, h) = ((start.x - end.x).abs(), (start.y - end.y).abs());
+            let rectangle = div()
+                .absolute()
+                .left(x0)
+                .top(y0)
+                .w(w)
+                .h(h)
+                .rounded(theme::r_4())
+                .bg(theme::signal_wash())
+                .border_1()
+                .border_color(theme::signal_line());
+            // The pointer and the scrolled start can lie outside the visible list (#1313).
             out.push(
                 div()
                     .absolute()
-                    .left(x0)
-                    .top(y0)
-                    .w(w)
-                    .h(h)
-                    .rounded(theme::r_4())
-                    .bg(theme::signal_wash())
-                    .border_1()
-                    .border_color(theme::signal_line())
+                    .size_full()
+                    .overflow_hidden()
+                    .child(rectangle)
                     .into_any_element(),
             );
         }
